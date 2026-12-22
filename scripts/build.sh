@@ -87,9 +87,40 @@ mkdir -p "$WORK/busybox"
 tar -xjf "$WORK/busybox.tar.bz2" -C "$WORK/busybox" --strip-components=1
 cd "$WORK/busybox"
 make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- defconfig
-scripts/config --enable STATIC --enable ASH --enable SH_IS_ASH \
-  --enable MOUNT --enable UMOUNT --enable SWITCH_ROOT --enable SLEEP --enable MKDIR
-make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
+# BusyBox does not ship the Linux kernel's scripts/config helper. Set the
+# required options directly in its generated Kconfig file instead.
+python3 - <<'PYCONFIG'
+from pathlib import Path
+import re
+
+config = Path(".config")
+lines = config.read_text().splitlines()
+required = {
+    "STATIC": "y",
+    "ASH": "y",
+    "SH_IS_ASH": "y",
+    "MOUNT": "y",
+    "UMOUNT": "y",
+    "SWITCH_ROOT": "y",
+    "SLEEP": "y",
+    "MKDIR": "y",
+}
+for option, value in required.items():
+    key = f"CONFIG_{option}"
+    pattern = re.compile(rf"^(?:{re.escape(key)}=.*|# {re.escape(key)} is not set)$")
+    replacement = f"{key}={value}"
+    for index, line in enumerate(lines):
+        if pattern.match(line):
+            lines[index] = replacement
+            break
+    else:
+        lines.append(replacement)
+config.write_text("\\n".join(lines) + "\\n")
+
+for option in required:
+    if f"CONFIG_{option}=y" not in lines:
+        raise SystemExit(f"Failed to enable CONFIG_{option}")
+PYCONFIG
 make -j"$JOBS" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- busybox
 
 mkdir -p "$INITRAMFS"/{bin,dev,proc,sys,newroot}
