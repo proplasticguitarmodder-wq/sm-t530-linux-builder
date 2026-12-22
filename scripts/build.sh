@@ -50,7 +50,7 @@ scripts/config --enable ARCH_QCOM \
   --enable EXT4_FS \
   --enable MMC --enable MMC_BLOCK --enable MMC_SDHCI --enable MMC_SDHCI_MSM \
   --enable I2C --enable I2C_QUP \
-  --enable COMMON_CLK_QCOM --enable MSM_GCC_8226 --enable MSM_MMCC_8226 \
+  --enable COMMON_CLK_QCOM \
   --enable QCOM_SMEM --enable QCOM_SMP2P --enable QCOM_SCM --enable QCOM_RPMPD \
   --enable PINCTRL --enable PINCTRL_MSM \
   --enable REGULATOR --enable REGULATOR_FIXED_VOLTAGE \
@@ -62,12 +62,22 @@ scripts/config --enable ARCH_QCOM \
   --set-str LOCALVERSION "-matissewifi"
 make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
 
+DTB_SOURCE="arch/arm/boot/dts/qcom/qcom-apq8026-samsung-matisse-wifi.dts"
 DTB="arch/arm/boot/dts/qcom/qcom-apq8026-samsung-matisse-wifi.dtb"
-if [[ ! -f "$DTB" ]]; then
-  echo "ERROR: T530 device tree missing from selected kernel ref: $DTB" >&2
+if [[ ! -s "$DTB_SOURCE" ]]; then
+  echo "ERROR: T530 device-tree source is missing from kernel ref $KERNEL_REF: $DTB_SOURCE" >&2
   exit 1
 fi
+
+echo "==> Build mainline kernel, device trees and modules"
 make -j"$JOBS" ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- zImage dtbs modules
+
+if [[ ! -s "$DTB" ]]; then
+  echo "ERROR: Kernel dtbs target completed but did not produce $DTB" >&2
+  echo "Available matisse device-tree outputs:" >&2
+  find arch/arm/boot/dts -type f -iname '*matisse*.dtb' -print >&2 || true
+  exit 1
+fi
 KERNEL_RELEASE="$(make -s ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- kernelrelease)"
 cat arch/arm/boot/zImage "$DTB" > "$WORK/zImage-dtb"
 
