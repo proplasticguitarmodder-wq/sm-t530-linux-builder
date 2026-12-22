@@ -1,0 +1,60 @@
+name: Build SM-T530 Linux images
+
+"on":
+  workflow_dispatch:
+    inputs:
+      kernel_ref:
+        description: Linux stable branch or tag
+        required: true
+        default: linux-6.18.y
+      lk2nd_ref:
+        description: LK2ND branch or tag
+        required: true
+        default: main
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build.yml"
+      - "scripts/**"
+      - "README.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sm-t530-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build experimental SM-T530 ARMv7 Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      KERNEL_REF: ${{ github.event.inputs.kernel_ref || 'linux-6.18.y' }}
+      LK2ND_REF: ${{ github.event.inputs.lk2nd_ref || 'main' }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Check out builder
+        uses: actions/checkout@v4
+
+      - name: Install cross-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates cpio curl device-tree-compiler file \
+            e2fsprogs flex gcc-arm-linux-gnueabihf gcc-arm-none-eabi git \
+            libelf-dev libfdt-dev libncurses-dev libssl-dev make parted \
+            python3 qemu-user-static rsync xz-utils
+
+      - name: Build LK2ND, Linux kernel, Alpine XFCE root filesystem and images
+        run: bash scripts/build.sh
+
+      - name: Upload ROM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SM-T530-Linux-experimental-${{ github.run_number }}
+          path: out/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
