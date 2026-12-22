@@ -115,7 +115,7 @@ for option, value in required.items():
             break
     else:
         lines.append(replacement)
-config.write_text("\\n".join(lines) + "\\n")
+config.write_text(chr(10).join(lines) + chr(10))
 
 for option in required:
     if f"CONFIG_{option}=y" not in lines:
